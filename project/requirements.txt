@@ -1,1 +1,7 @@
-
+langgraph>=1,<2
+langchain-openai>=1,<2
+pydantic>=2.10,<3
+pydantic-settings>=2.5,<3
+pyarrow>=22
+fastapi>=0.115,<1
+uvicorn>=0.34,<1

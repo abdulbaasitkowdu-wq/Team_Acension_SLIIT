@@ -1,5 +1,6 @@
 Data/
 *.parquet
+!project/sample_data/**/*.parquet
 .env
 __pycache__/
 *.pyc
@@ -12,3 +13,4 @@ build/
 *.egg-info/
 .DS_Store
 Thumbs.db
+.venv/

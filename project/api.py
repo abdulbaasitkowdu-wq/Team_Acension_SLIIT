@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import SecretStr
 
@@ -16,6 +18,7 @@ from .infrastructure.evidence import BatchNotFoundError
 from .multi_agent.agents import model_agent, offline_agent
 from .multi_agent.graph import build_workflow, investigate_batch
 from .settings import ModelProvider, Settings
+from .v1_api import create_v1_router
 
 
 logger = logging.getLogger(__name__)
@@ -37,10 +40,26 @@ def create_app(
         "multi_agent": build_workflow(run_agent),
     }
     app = FastAPI(title="PHANTOM API")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Accept", "Content-Type"],
+    )
     investigation_errors = {
         404: {"description": "Batch not found"},
         503: {"description": "Evidence database unavailable"},
     }
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        details = [{"field": ".".join(map(str, e["loc"][1:])), "message": e["msg"]} for e in exc.errors()]
+        return JSONResponse(
+            status_code=422,
+            content={"error": {"code": "VALIDATION_ERROR", "message": "The request is invalid.", "details": details}},
+        )
+
+    app.include_router(create_v1_router(db_path, workflows, model_name=model_name))
 
     @app.exception_handler(FileNotFoundError)
     @app.exception_handler(sqlite3.Error)
